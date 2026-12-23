@@ -1,0 +1,6 @@
+# ~/.config/git/work.gitconfig
+[user]
+    name = Your Name
+    email = work@example.com
+[gpg "ssh"]
+    allowedSignersFile = ~/.ssh/allowed_signers_work

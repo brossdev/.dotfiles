@@ -1,0 +1,9 @@
+[Unit]
+Description=Shared OpenSSH agent for Zsh
+
+[Service]
+Type=simple
+RuntimeDirectory=zsh-ssh-agent
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/ssh-agent -D -a %t/zsh-ssh-agent/socket
+Restart=on-failure

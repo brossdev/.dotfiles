@@ -27,23 +27,46 @@ The status bar uses Lovelace colors. The picker uses fzf if available and otherw
 - Space y yanks a selection or accepts a motion. Space Y copies a line.
 - Space r prepares a whole-word substitution for review. Space pv browses the current file's directory. Space o starts a sibling file path. Space k jumps to the next location list entry.
 
-The shared module leaves LazyVim's file, code, search and quit menus alone. Existing local Codex bindings stay in LazyVim's keymaps file. On WSL, clipboard integration uses clip.exe and powershell.exe when available.
+The shared module leaves LazyVim's file, code, search and quit menus alone. F7 or Space ac toggles the project Codex terminal. On WSL, clipboard integration uses clip.exe and powershell.exe when available.
 
-## Link on another machine
+## GNU Stow setup
 
-Tested with tmux 3.4, Python 3.12 and LazyVim. Run these commands from the checkout. Keep the checkout in place while its links are active. Check existing files first and back them up before replacing anything.
+Run these commands from the checkout as your regular Linux user. Keep the clone in place. The links point into the checkout, so changing branches changes the active setup.
 
 ```sh
-mkdir -p ~/.local/bin ~/.config/nvim/lua/brossdev
-ln -s "$PWD/tmux/.tmux.conf" ~/.tmux.conf
-ln -s "$PWD/bin/.local/scripts/tmux-sessionizer" ~/.local/bin/tmux-sessionizer
-ln -s "$PWD/nvim/.config/nvim/lua/brossdev/remap.lua" ~/.config/nvim/lua/brossdev/remap.lua
+# Ubuntu
+sudo apt install stow
+./bootstrap.sh --check
+./bootstrap.sh
+./refresh-completions.sh
 ```
 
-Put `~/.local/bin` on PATH. Add the following line once to LazyVim's `~/.config/nvim/lua/config/keymaps.lua` and restart Neovim.
+Back up and move any conflicting files before applying. The script never adopts files. The optional completion helper rebuilds local fnm and GitHub CLI completions from installed binaries. Open a new Zsh shell and restart Neovim. To remove the links, run `./bootstrap.sh --unlink` before moving the clone. Restore any previous files from your own backup.
 
-```lua
-require("brossdev.remap")
+| Package | Managed settings |
+| --- | --- |
+| bin | Project picker in ~/.local/bin |
+| tmux | Lovelace theme, key bindings and popup |
+| nvim | LazyVim, lockfile, Lovelace, Go, TS/JS, JSON and Codex terminal |
+| zsh | Shell environment, project navigation, fnm, completions and suggestions |
+| p10k | Powerlevel10k prompt |
+| ssh | User systemd SSH agent and Zsh startup hook |
+| git | Shared SSH signing policy and work directory rule |
+
+The bootstrap links configuration only. The current machine uses tmux 3.4, Python 3.12, Neovim 0.13, Git 2.43, OpenSSH and Zsh. Install the programs you need separately. Powerlevel10k lives at `~/.local/opt/powerlevel10k`, Go at `~/.local/opt/go`, and user tools in `~/.local/bin`. The shell loads the Ubuntu Zsh autosuggestions and syntax highlighting packages when present. Keep host-specific exports in `~/.zshrc.local`.
+
+### Local Git and SSH settings
+
+Keep real identities and credentials outside the clone. Merge `examples/gitconfig` into `~/.gitconfig` and customize both example files under `~/.config/git/` using the filenames in their comments. The shared include must precede the organization rules. Repositories under `~/projects/work/` and repos with a matching remote use the work identity. Git matches URL case, so include the variants your organization uses.
+
+Supply your own SSH key at `~/.ssh/id_ed25519` and register its public key for signing. The personal and work allowed-signers files stay in `~/.ssh/`. Each line uses the matching email, a space, and the public key. After adding the service on a new systemd machine, run `systemctl --user daemon-reload`. Verify the active identity with `git var GIT_AUTHOR_IDENT` inside each repo. If removing the links, remove the managed include from your local Git configuration too.
+
+### Windows Terminal
+
+The optional PowerShell script merges the Lovelace preset, sets MesloLGS NF at 12pt, and selects the existing WSL profile and projects directory. It backs up the Windows file before writing. Install the font separately. From PowerShell in the checkout, preview with the command below and omit `-WhatIf` to apply.
+
+```powershell
+.\windows-terminal\Apply.ps1 -Distribution Ubuntu-24.04 -LinuxHome /home/yourname -WhatIf
 ```
 
-The rest of the original editor, shell and desktop configuration is still in the repository. Only the three linked files above are used in this setup.
+The Windows settings are independent of Stow. Older Alacritty, i3, Polybar and Homebrew files remain available but inactive. Authentication state, private keys, SSH trust files, shell history, installed plugins and binaries stay local.
