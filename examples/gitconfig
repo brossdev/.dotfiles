@@ -1,0 +1,7 @@
+# Merge into ~/.gitconfig after replacing the placeholders.
+[user]
+    name = Your Name
+    email = personal@example.com
+[include]
+    path = ~/.config/git/managed.inc
+    path = ~/.config/git/organization.inc

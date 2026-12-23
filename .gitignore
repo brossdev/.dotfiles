@@ -2,3 +2,22 @@
 /nvim/.config/nvim/plugged
 /nvim/.config/configstore
 /nvim/.config/dlv
+
+# Local state and credentials
+**/.ssh/
+**/.aws/
+**/.codex/
+**/.config/gh/
+**/.zsh_history
+**/.zcompdump*
+**/*.zwc
+**/?*.local
+**/*.pem
+**/work.gitconfig
+**/*-remotes.gitconfig
+**/organization.inc
+**/git-credentials
+**/.git-credentials
+
+!examples/work.gitconfig
+!examples/organization.inc

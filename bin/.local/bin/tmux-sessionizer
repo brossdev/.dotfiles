@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Pick a project and attach to its tmux session."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(os.environ.get("PROJECTS_ROOT", "~/projects")).expanduser().resolve()
+
+
+def projects():
+    for area in ("work", "personal", "scratch"):
+        base = ROOT / area
+        if not base.is_dir():
+            continue
+        for folder in sorted(base.iterdir()):
+            if not folder.is_dir() or (folder.name.startswith(".") and not (folder / ".git").exists()):
+                continue
+            yield folder
+            if not (folder / ".git").exists():
+                for child in sorted(folder.iterdir()):
+                    if child.is_dir() and (child / ".git").exists():
+                        yield child
+
+
+def pick(entries):
+    if not entries:
+        sys.exit(f"No projects under {ROOT}")
+    if shutil.which("fzf"):
+        result = subprocess.run(
+            ["fzf", "--prompt=Project > ", "--layout=reverse", "--no-multi"],
+            input="\n".join(entries), text=True, stdout=subprocess.PIPE,
+        )
+        return entries.get(result.stdout.rstrip("\n"))
+    print("Select a project   |   Enter to cancel\n")
+    for index, name in enumerate(entries, 1):
+        print(f"  {index:2}  {name}")
+    try:
+        choice = input("\nProject number or name: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    if choice.isdecimal() and 1 <= int(choice) <= len(entries):
+        return list(entries.values())[int(choice) - 1]
+    if choice and choice not in entries:
+        sys.exit("Unknown project")
+    return entries.get(choice)
+
+
+def session_name(path):
+    label = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-")[:48] or "project"
+    # Include the full path to disambiguate dots, spaces, nested repos and other roots.
+    return slug + "-" + hashlib.sha256(os.fsencode(path)).hexdigest()[:8]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", nargs="?", help="work/backend or an absolute or ./relative path")
+    parser.add_argument("--list", action="store_true", help="list projects without starting tmux")
+    args = parser.parse_args()
+    if args.list or not args.project:
+        entries = {str(p.relative_to(ROOT)): p for p in projects() if str(p).isprintable()}
+        if args.list:
+            print(*entries, sep="\n")
+            return
+        path = pick(entries)
+        if not path:
+            return
+    else:
+        path = Path(args.project).expanduser()
+        if not path.is_absolute() and not args.project.startswith(("./", "../")) and args.project != ".":
+            path = ROOT / path
+    path = path.resolve()
+    if not path.is_dir():
+        sys.exit(f"Directory not found: {path}")
+    name = session_name(path)
+    create = ["tmux", "new-session", "-s", name, "-c", str(path)]
+    client = os.environ.get("SESSIONIZER_CLIENT")
+    if not os.environ.get("TMUX") and not client:
+        os.execvp("tmux", [*create, "-A"])
+    target = "=" + name
+    if subprocess.call(["tmux", "has-session", "-t", target], stderr=subprocess.DEVNULL):
+        subprocess.run([*create, "-d"], check=True)
+    switch = ["tmux", "switch-client", "-t", target]
+    if client:
+        switch.extend(["-c", client])
+    os.execvp("tmux", switch)
+
+
+if __name__ == "__main__":
+    main()
